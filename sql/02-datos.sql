@@ -29,7 +29,7 @@ ON CONFLICT (referencia) DO NOTHING;
 
 INSERT INTO politica (id, titulo, texto, vigente) VALUES
   ('POL-DEV-01', 'Devoluciones',
-   'Las devoluciones se aceptan durante 30 días desde la entrega con el ticket a la mano. El producto debe estar sin uso y con su embalaje. El reembolso va al mismo medio de pago en un plazo de 5 días hábiles.', true),
+   'Las devoluciones se aceptan durante 30 días desde la entrega presentando el ticket de compra. El producto debe estar sin uso y con su embalaje. El reembolso va al mismo medio de pago en un plazo de 5 días hábiles.', true),
   ('POL-STOCK-01', 'Reposición de tienda',
    'Una tienda pide reposición cuando el stock de una referencia baja de su umbral. El pedido entra en revisión humana si supera 500 EUR de importe total.', true),
   ('POL-ALB-01', 'Albaranes sin recibir',
