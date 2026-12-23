@@ -1,0 +1,31 @@
+{
+  "nodes": [
+    {
+      "parameters": {
+        "source": "dataTable"
+      },
+      "type": "n8n-nodes-base.evaluationTrigger",
+      "typeVersion": 4.7,
+      "position": [0, 0],
+      "name": "Casos de la tabla"
+    },
+    {
+      "parameters": {
+        "operation": "setOutputs",
+        "source": "dataTable",
+        "outputs": {
+          "values": [
+            { "outputName": "fuenteObtenida", "outputValue": "={{ $json.fuente }}" },
+            { "outputName": "respuestaObtenida", "outputValue": "={{ $json.respuesta }}" },
+            { "outputName": "revisionObtenida", "outputValue": "={{ String($json.requiereRevision) }}" }
+          ]
+        }
+      },
+      "type": "n8n-nodes-base.evaluation",
+      "typeVersion": 4.8,
+      "position": [1000, -220],
+      "name": "Guardar salidas"
+    }
+  ],
+  "connections": {}
+}

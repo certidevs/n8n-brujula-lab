@@ -12,3 +12,6 @@ abre el menú de opciones junto a su nombre y elige **Import JSON**.
 | 1. Fundamentos | Nodos y conexiones | [`01-nodos-conexiones.json`](01-nodos-conexiones.json) |
 | 2. Instalación y entorno | Instalación de n8n con npm | [`02-instalacion-npm.json`](02-instalacion-npm.json) |
 | 2. Instalación y entorno | Interfaz de usuario de n8n | [`02-interfaz-usuario.json`](02-interfaz-usuario.json) |
+| 6. IA y agentes | Evaluación de workflows de IA en n8n | [`06-evaluations-1.json`](06-evaluations-1.json) |
+| 6. IA y agentes | Evaluación de workflows de IA en n8n | [`06-evaluations-2.json`](06-evaluations-2.json) |
+| 6. IA y agentes | OpenAI, Anthropic y modelos locales en n8n | [`06-openai-anthropic.json`](06-openai-anthropic.json) |

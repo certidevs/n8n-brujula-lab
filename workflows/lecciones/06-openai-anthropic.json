@@ -1,0 +1,73 @@
+{
+  "name": "Brújula: responder una consulta",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "consulta-devolucion",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "name": "Recibir consulta"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://brujula-api:8080/v1/chat/completions",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  model: 'brujula-local',\n  messages: [\n    { role: 'system', content: 'Eres asistente de Brújula. Responde usando solo la información que aparece en la consulta. Si falta un dato, dilo.' },\n    { role: 'user', content: String($json.body?.pregunta ?? '') }\n  ]\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        280,
+        0
+      ],
+      "name": "Consultar el modelo"
+    },
+    {
+      "parameters": {
+        "jsCode": "const r = $input.first().json;\nreturn [{ json: {\n  modo: r.brujula?.modo ?? 'desconocido',\n  respuesta: r.choices?.[0]?.message?.content ?? ''\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        560,
+        0
+      ],
+      "name": "Mostrar modo y respuesta"
+    }
+  ],
+  "connections": {
+    "Recibir consulta": {
+      "main": [
+        [
+          {
+            "node": "Consultar el modelo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar el modelo": {
+      "main": [
+        [
+          {
+            "node": "Mostrar modo y respuesta",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

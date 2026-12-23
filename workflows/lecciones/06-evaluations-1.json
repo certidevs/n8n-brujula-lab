@@ -1,0 +1,119 @@
+{
+  "name": "Brújula: evaluar respuestas",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "evaluar-politicas",
+        "responseMode": "lastNode",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2.1,
+      "position": [
+        0,
+        0
+      ],
+      "name": "Recibir casos"
+    },
+    {
+      "parameters": {
+        "jsCode": "const politica = 'POL-DEV-01: Las devoluciones se aceptan durante 30 días desde la entrega con el ticket a la mano. El producto debe estar sin uso y con su embalaje. El reembolso va al mismo medio de pago en un plazo de 5 días hábiles.';\nconst recibido = $input.all().map(item => item.json);\nconst casos = recibido[0].body?.casos ?? recibido.filter(c => c.pregunta);\nif (!casos.length) throw new Error('Envía un array \"casos\" en el cuerpo de la petición');\nreturn casos.map(caso => ({ json: { ...caso, politica } }));"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        250,
+        0
+      ],
+      "name": "Preparar casos"
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "http://brujula-api:8080/v1/chat/completions",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({\n  model: 'brujula-local',\n  temperature: 0,\n  response_format: { type: 'json_object' },\n  messages: [\n    { role: 'system', content: 'Respondes consultas de devolución de Brújula usando solo la política y la pregunta que recibes. Devuelve únicamente un objeto JSON con las claves respuesta (texto), fuente (identificador de la política) y requiereRevision (true o false). Pon requiereRevision en true si faltan datos que decidan el resultado.' },\n    { role: 'user', content: 'Política ' + $json.politica + '\\nPregunta: ' + $json.pregunta }\n  ]\n}) }}",
+        "options": {}
+      },
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.3,
+      "position": [
+        500,
+        0
+      ],
+      "name": "Consultar el modelo"
+    },
+    {
+      "parameters": {
+        "jsCode": "const casos = $('Preparar casos').all().map(item => item.json);\nreturn $input.all().map((item, i) => {\n  const caso = casos[i];\n  const texto = item.json.choices?.[0]?.message?.content ?? '';\n  let salida = null;\n  try { salida = JSON.parse(texto); } catch {}\n  const formatoCorrecto = typeof salida?.respuesta === 'string'\n    && typeof salida?.fuente === 'string'\n    && typeof salida?.requiereRevision === 'boolean';\n  return { json: {\n    id: caso.id,\n    respuesta: salida?.respuesta ?? texto,\n    fuente: salida?.fuente ?? '',\n    requiereRevision: salida?.requiereRevision ?? null,\n    origenCorrecto: salida?.fuente === caso.fuenteEsperada,\n    formatoCorrecto,\n    revisionCorrecta: salida?.requiereRevision === caso.requiereRevision\n  } };\n});"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        750,
+        0
+      ],
+      "name": "Puntuar cada caso"
+    },
+    {
+      "parameters": {
+        "jsCode": "const casos = $input.all().map(item => item.json);\nconst falla = c => !(c.origenCorrecto && c.formatoCorrecto && c.revisionCorrecta);\nconst fallidos = casos.filter(falla).map(c => c.id);\nconst aprobados = casos.length - fallidos.length;\nreturn [{ json: {\n  total: casos.length,\n  aprobados,\n  porcentaje: Math.round(aprobados / casos.length * 100),\n  fallidos\n} }];"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        1000,
+        0
+      ],
+      "name": "Resumen de evaluación"
+    }
+  ],
+  "connections": {
+    "Recibir casos": {
+      "main": [
+        [
+          {
+            "node": "Preparar casos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar casos": {
+      "main": [
+        [
+          {
+            "node": "Consultar el modelo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar el modelo": {
+      "main": [
+        [
+          {
+            "node": "Puntuar cada caso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Puntuar cada caso": {
+      "main": [
+        [
+          {
+            "node": "Resumen de evaluación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}
