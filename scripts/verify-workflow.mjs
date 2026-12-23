@@ -245,7 +245,11 @@ async function obtenerPedido(eventId) {
 async function correosEnMailpit(destinatario) {
   const respuesta = await pedir(`${ENTORNO.mailpit}/api/v1/messages?limit=100`);
   const mensajes = respuesta.datos?.messages ?? [];
-  return mensajes.filter((mensaje) => (mensaje.To ?? []).some((destino) => destino.Address === destinatario));
+  const enviados = mensajes.filter((mensaje) => (mensaje.To ?? []).some((destino) => destino.Address === destinatario));
+  return Promise.all(enviados.map(async (mensaje) => {
+    const detalle = await pedir(`${ENTORNO.mailpit}/api/v1/message/${mensaje.ID}`);
+    return { ...mensaje, ...(detalle.datos ?? {}) };
+  }));
 }
 
 // ---- Plan de comprobación --------------------------------------------------
@@ -334,9 +338,10 @@ function construirPlan(run) {
         return [
           { nombre: 'el aviso queda registrado en la base', ok: verificado.ok, detalle: verificado.datos?.fallos?.join('; ') },
           {
-            nombre: 'el correo llega a Mailpit',
-            ok: correos.some((correo) => String(correo.Subject ?? '').startsWith('Reposición pendiente')),
-            detalle: `mensajes a ops@brujula.example: ${correos.length}`,
+            nombre: 'el correo llega a Mailpit con la referencia y su umbral',
+            ok: correos.some((correo) => String(correo.Subject ?? '').startsWith('Reposición pendiente')
+              && String(correo.Text ?? '').includes('101 Botas Aneto: 3 uds. (umbral 5)')),
+            detalle: `mensajes a ops@brujula.example: ${correos.length}; cuerpo presente: ${correos.some((correo) => String(correo.Text ?? '').includes('101 Botas Aneto: 3 uds. (umbral 5)'))}`,
           },
         ];
       },

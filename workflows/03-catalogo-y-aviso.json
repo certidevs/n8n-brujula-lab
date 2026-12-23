@@ -60,6 +60,7 @@
         "fromEmail": "avisos@brujula.example",
         "toEmail": "={{ $json.destinatario }}",
         "subject": "={{ $json.asunto }}",
+        "emailFormat": "text",
         "text": "={{ $json.cuerpo }}",
         "options": {}
       },
