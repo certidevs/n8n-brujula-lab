@@ -1,0 +1,61 @@
+{
+  "notas": "Lote que manda un proveedor de mentira, con los defectos de una exportación real: decimales con coma, fechas mezcladas, ciudad en mayúsculas, una referencia que no está en el catálogo y una línea sin unidades. El workflow 04-normalizar-lote separa lo que se puede dar de alta de lo que va a incidencias. {{RUN}} lo sustituye scripts/verify-workflow.mjs.",
+  "fechaCorte": "2026-03-10",
+  "filas": [
+    {
+      "evento": "lote-{{RUN}}-01",
+      "proveedorLinea": "55099",
+      "tienda": "SOM",
+      "canal": "Web",
+      "referencia": "115",
+      "unidades": "24",
+      "precio": "12,95",
+      "descuento": "0,0",
+      "fecha": "2026-03-09"
+    },
+    {
+      "evento": "lote-{{RUN}}-02",
+      "proveedorLinea": "53731",
+      "tienda": "PIR",
+      "canal": "Tienda",
+      "referencia": "133",
+      "unidades": 10,
+      "precio": 29.9,
+      "descuento": 0,
+      "fecha": "09/03/2026"
+    },
+    {
+      "evento": "lote-{{RUN}}-03",
+      "proveedorLinea": "56120",
+      "tienda": "SOM",
+      "canal": "Web",
+      "referencia": "135",
+      "unidades": 20,
+      "precio": 13.5,
+      "descuento": "0,1",
+      "fecha": "2026-03-10"
+    },
+    {
+      "evento": "lote-{{RUN}}-04",
+      "proveedorLinea": "56121",
+      "tienda": "SOM",
+      "canal": "Web",
+      "referencia": "999",
+      "unidades": 5,
+      "precio": 19.9,
+      "descuento": 0,
+      "fecha": "2026-03-10"
+    },
+    {
+      "evento": "lote-{{RUN}}-05",
+      "proveedorLinea": "56122",
+      "tienda": "CAN",
+      "canal": "App",
+      "referencia": "131",
+      "unidades": "",
+      "precio": 46.5,
+      "descuento": 0,
+      "fecha": "2026-03-10"
+    }
+  ]
+}

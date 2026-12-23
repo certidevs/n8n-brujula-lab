@@ -1,0 +1,16 @@
+{
+  "name": "n8n-brujula-lab",
+  "version": "1.0.0",
+  "private": true,
+  "description": "Laboratorio local de Brújula con n8n para el curso de n8n",
+  "type": "module",
+  "scripts": {
+    "arrancar": "docker compose up --build --wait",
+    "parar": "docker compose -p brujula-n8n down",
+    "verificar": "node scripts/verify-workflow.mjs",
+    "test": "npm --prefix services/brujula-api test"
+  },
+  "engines": {
+    "node": ">=22"
+  }
+}

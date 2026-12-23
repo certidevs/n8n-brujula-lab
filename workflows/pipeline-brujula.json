@@ -1,0 +1,183 @@
+{
+  "name": "pipeline-brujula",
+  "nodes": [
+    {
+      "id": "12000000-0000-4000-8000-000000000001",
+      "name": "Recibir evento",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-1040, 0],
+      "webhookId": "12000000-0000-4000-8000-000000000001",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pipeline-brujula",
+        "responseMode": "lastNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "12000000-0000-4000-8000-000000000002",
+      "name": "Normalizar y validar",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-780, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Primera parada del pipeline: deja el pedido con la forma que espera la API\n// y dice si se puede registrar o no.\nconst cuerpo = $input.first().json.body ?? {};\n\nconst lineas = (Array.isArray(cuerpo.lineas) ? cuerpo.lineas : []).map((linea) => ({\n  referencia: String(linea.referencia ?? '').trim(),\n  unidades: Number(linea.unidades),\n  precio: Number(linea.precio),\n  descuento: linea.descuento === undefined || linea.descuento === null ? 0 : Number(linea.descuento),\n}));\n\nconst pedido = {\n  eventId: String(cuerpo.eventId ?? '').trim(),\n  tienda: String(cuerpo.tienda ?? '').trim().toUpperCase(),\n  fecha: String(cuerpo.fecha ?? '').trim(),\n  canal: String(cuerpo.canal ?? '').trim(),\n  ejecucionId: $execution.id,\n  lineas,\n};\n\nconst faltan = [];\nif (!pedido.eventId) faltan.push('eventId');\nif (!pedido.tienda) faltan.push('tienda');\nif (!pedido.fecha) faltan.push('fecha');\nif (!pedido.canal) faltan.push('canal');\nif (lineas.length === 0) faltan.push('lineas');\n\nreturn [{ json: { valido: faltan.length === 0, faltan, pedido } }];"
+      }
+    },
+    {
+      "id": "12000000-0000-4000-8000-000000000003",
+      "name": "Pedido válido",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [-520, 0],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "12000000-0000-4000-8000-000000000010",
+              "leftValue": "={{ $json.valido === true }}",
+              "rightValue": "",
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "12000000-0000-4000-8000-000000000004",
+      "name": "Registrar en Brújula",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-260, -120],
+      "parameters": {
+        "method": "POST",
+        "url": "http://brujula-api:8080/api/pedidos",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.pedido) }}",
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "12000000-0000-4000-8000-000000000005",
+      "name": "Hace falta aprobar",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [0, -120],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "12000000-0000-4000-8000-000000000011",
+              "leftValue": "={{ $json.pedido?.estado === 'pendiente_aprobacion' }}",
+              "rightValue": "",
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "12000000-0000-4000-8000-000000000006",
+      "name": "Pedir aprobación",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [260, -240],
+      "parameters": {
+        "method": "POST",
+        "url": "=http://brujula-api:8080/api/pedidos/{{ $json.pedido?.eventId }}/aprobacion",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ decision: 'aprobar', decisor: 'Ana Brújula', comentario: 'Aprobado por el pipeline del laboratorio' }) }}",
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "12000000-0000-4000-8000-000000000007",
+      "name": "Avisar a operaciones",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [260, -40],
+      "parameters": {
+        "method": "POST",
+        "url": "http://brujula-api:8080/api/avisos",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ canal: 'api', destinatario: 'ops@brujula.example', asunto: 'Pedido registrado en Brújula: ' + $json.pedido?.eventId, cuerpo: 'Importe total ' + $json.pedido?.importeTotal + ' EUR en ' + ($json.pedido?.lineas?.length ?? 0) + ' líneas.', eventId: $json.pedido?.eventId ?? null }) }}",
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "12000000-0000-4000-8000-000000000008",
+      "name": "Resultado final",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [520, -140],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const alta = $node['Registrar en Brújula'].json ?? {};\nconst decision = $input.first().json ?? {};\nconst pedido = alta.pedido ?? null;\n\nreturn [{\n  json: {\n    ok: pedido !== null && alta.error === undefined,\n    duplicado: alta.duplicado === true,\n    eventId: pedido?.eventId ?? null,\n    estado: pedido?.estado ?? null,\n    importeTotal: pedido?.importeTotal ?? null,\n    aprobacion: decision?.aprobacion?.estado ?? null,\n    aviso: decision?.id !== undefined,\n    error: alta.error ?? null,\n    detalles: alta.detalles ?? null,\n  },\n}];"
+      }
+    },
+    {
+      "id": "12000000-0000-4000-8000-000000000009",
+      "name": "Registrar incidencia",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-260, 160],
+      "parameters": {
+        "method": "POST",
+        "url": "http://brujula-api:8080/api/incidencias",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ eventId: $json.pedido?.eventId ?? null, workflow: 'pipeline-brujula', nodo: 'Normalizar y validar', mensaje: 'Evento rechazado por el pipeline: faltan ' + $json.faltan.join(', '), codigo: 400 }) }}",
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Recibir evento": {
+      "main": [[{ "node": "Normalizar y validar", "type": "main", "index": 0 }]]
+    },
+    "Normalizar y validar": {
+      "main": [[{ "node": "Pedido válido", "type": "main", "index": 0 }]]
+    },
+    "Pedido válido": {
+      "main": [
+        [{ "node": "Registrar en Brújula", "type": "main", "index": 0 }],
+        [{ "node": "Registrar incidencia", "type": "main", "index": 0 }]
+      ]
+    },
+    "Registrar en Brújula": {
+      "main": [[{ "node": "Hace falta aprobar", "type": "main", "index": 0 }]]
+    },
+    "Hace falta aprobar": {
+      "main": [
+        [{ "node": "Pedir aprobación", "type": "main", "index": 0 }],
+        [{ "node": "Avisar a operaciones", "type": "main", "index": 0 }]
+      ]
+    },
+    "Pedir aprobación": {
+      "main": [[{ "node": "Resultado final", "type": "main", "index": 0 }]]
+    },
+    "Avisar a operaciones": {
+      "main": [[{ "node": "Resultado final", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Madrid"
+  },
+  "pinData": {}
+}

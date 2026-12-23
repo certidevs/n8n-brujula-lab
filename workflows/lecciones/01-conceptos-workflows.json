@@ -1,0 +1,107 @@
+{
+  "nodes": [
+    {
+      "name": "Llega un pedido",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [0, -80],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "pedido-prueba",
+        "responseMode": "lastNode",
+        "options": {}
+      }
+    },
+    {
+      "name": "Probar a mano",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 90],
+      "parameters": {}
+    },
+    {
+      "name": "Preparar pedido",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [240, 0],
+      "parameters": {
+        "jsCode": "// Al probar a mano no llega ningún cuerpo: se usa el pedido de muestra.\nconst muestra = {\n  eventId: 'ped-demo-01',\n  tienda: 'SOM',\n  lineas: [\n    { referencia: '131', unidades: 2, precio: 46.5, descuento: 0 },\n    { referencia: '132', unidades: 1, precio: 18.9, descuento: 0.1 },\n  ],\n};\nconst cuerpo = $input.first().json.body ?? {};\nreturn [{ json: Object.keys(cuerpo).length ? cuerpo : muestra }];"
+      }
+    },
+    {
+      "name": "Calcular importe",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [480, 0],
+      "parameters": {
+        "jsCode": "const pedido = $input.first().json;\nlet importe = 0;\nfor (const linea of pedido.lineas) {\n  importe += linea.unidades * linea.precio * (1 - (linea.descuento ?? 0));\n}\nreturn [{ json: {\n  eventId: pedido.eventId,\n  tienda: pedido.tienda,\n  lineas: pedido.lineas.length,\n  importe: Math.round(importe * 100) / 100,\n} }];"
+      }
+    },
+    {
+      "name": "Resumen",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [720, 0],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "resumen",
+              "value": "={{ 'Pedido ' + $json.eventId + ' de ' + $json.tienda + ': ' + $json.lineas + ($json.lineas === 1 ? ' línea, ' : ' líneas, ') + $json.importe + ' EUR. ' + ($json.importe >= 500 ? 'Necesita aprobación.' : 'Se puede registrar.') }}",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Llega un pedido": {
+      "main": [
+        [
+          {
+            "node": "Preparar pedido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Probar a mano": {
+      "main": [
+        [
+          {
+            "node": "Preparar pedido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Preparar pedido": {
+      "main": [
+        [
+          {
+            "node": "Calcular importe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular importe": {
+      "main": [
+        [
+          {
+            "node": "Resumen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

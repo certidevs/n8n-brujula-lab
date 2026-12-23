@@ -1,0 +1,59 @@
+{
+  "name": "01-recepcion-local",
+  "nodes": [
+    {
+      "id": "0b000000-0000-4000-8000-000000000001",
+      "name": "Recibir pedido",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-520, 0],
+      "webhookId": "0b000000-0000-4000-8000-000000000001",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "recepcion-local",
+        "responseMode": "lastNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "0b000000-0000-4000-8000-000000000002",
+      "name": "Registrar en Brújula",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-260, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "http://brujula-api:8080/api/pedidos",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.body) }}",
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "0b000000-0000-4000-8000-000000000003",
+      "name": "Confirmar recepción",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [0, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Devuelve lo que ha quedado registrado en la base del laboratorio.\nconst respuesta = $input.first().json;\nconst pedido = respuesta?.pedido ?? null;\n\nreturn [{\n  json: {\n    registrado: pedido !== null,\n    eventId: pedido?.eventId ?? null,\n    estado: pedido?.estado ?? null,\n    importeTotal: pedido?.importeTotal ?? null,\n    numeroLineas: pedido?.lineas?.length ?? 0,\n    error: respuesta?.error ?? null,\n    detalles: respuesta?.detalles ?? null,\n  },\n}];"
+      }
+    }
+  ],
+  "connections": {
+    "Recibir pedido": {
+      "main": [[{ "node": "Registrar en Brújula", "type": "main", "index": 0 }]]
+    },
+    "Registrar en Brújula": {
+      "main": [[{ "node": "Confirmar recepción", "type": "main", "index": 0 }]]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Madrid"
+  },
+  "pinData": {}
+}

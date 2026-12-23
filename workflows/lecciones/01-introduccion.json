@@ -1,0 +1,78 @@
+{
+  "nodes": [
+    {
+      "name": "Cuando pulses Ejecutar",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [-620, 120],
+      "parameters": {}
+    },
+    {
+      "name": "Cuando llegue una solicitud",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-620, -60],
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "orientar-demanda",
+        "responseMode": "lastNode",
+        "options": {}
+      }
+    },
+    {
+      "name": "Clasificar demanda",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-360, -60],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Recibe una solicitud de una tienda y la clasifica.\n// Desde el editor (Ejecutar) usa la solicitud de muestra de abajo.\nconst muestra = {\n  solicitud: 'Se han roto tres cantimploras en la tienda de Somport y hay urgencia',\n  tienda: 'SOM',\n};\n\nconst cuerpo = $input.first().json.body ?? $input.first().json ?? {};\nconst entrada = Object.keys(cuerpo).length > 0 ? cuerpo : muestra;\n// Sin tildes, para que 'devolución' y 'devolucion' se clasifiquen igual.\nconst solicitud = String(entrada.solicitud ?? '').toLowerCase().normalize('NFD').replace(/\\p{Diacritic}/gu, '');\nconst tienda = String(entrada.tienda ?? 'SOM').toUpperCase();\n\nconst reglas = [\n  { categoria: 'reposicion', palabras: ['reposicion', 'rot', 'agot', 'urgente', 'stock', 'sin existencias'] },\n  { categoria: 'devoluciones', palabras: ['devolv', 'devolucion', 'cambio', 'garantia'] },\n  { categoria: 'incidencia', palabras: ['no recibido', 'albaran', 'transportista', 'factura'] },\n];\n\nconst regla = reglas.find((item) => item.palabras.some((palabra) => solicitud.includes(palabra)));\nconst categoria = regla ? regla.categoria : 'otra';\nconst prioridad = ['reposicion', 'incidencia'].includes(categoria) ? 'alta' : 'media';\n\nreturn [{\n  json: {\n    categoria,\n    prioridad,\n    tienda,\n    solicitud: entrada.solicitud ?? '',\n  },\n}];"
+      }
+    },
+    {
+      "name": "Resumen de Brújula",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-100, -60],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Prepara el resumen que devuelve el workflow.\nconst demanda = $input.first().json;\n\nconst siguientePaso = {\n  reposicion: 'consultar el catálogo y pedir reposición a la tienda',\n  devoluciones: 'revisar la política POL-DEV-01 antes de responder',\n  incidencia: 'abrir una incidencia con el parte del transporte',\n  otra: 'pasar la consulta a revisión de una persona',\n}[demanda.categoria];\n\nreturn [{\n  json: {\n    ok: true,\n    resumen: `Demanda de ${demanda.tienda} clasificada como ${demanda.categoria} con prioridad ${demanda.prioridad}. Siguiente paso: ${siguientePaso}.`,\n    ...demanda,\n    siguientePaso,\n  },\n}];"
+      }
+    }
+  ],
+  "connections": {
+    "Cuando pulses Ejecutar": {
+      "main": [
+        [
+          {
+            "node": "Clasificar demanda",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cuando llegue una solicitud": {
+      "main": [
+        [
+          {
+            "node": "Clasificar demanda",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Clasificar demanda": {
+      "main": [
+        [
+          {
+            "node": "Resumen de Brújula",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

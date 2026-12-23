@@ -1,0 +1,42 @@
+{
+  "notas": "Respuestas fijas del endpoint compatible con OpenAI. Se usan cuando AI_BASE_URL, AI_MODEL y AI_API_KEY están vacías en el .env. El contenido del mensaje es un JSON con categoria, prioridad, fuente y respuesta, para que el workflow pueda validarlo sin interpretar texto libre.",
+  "modelo": "brujula-fixture-1",
+  "casos": [
+    {
+      "id": "caso-devolucion",
+      "palabras": ["devolv", "devolucion", "cambio de", "garantia", "arrepentimiento"],
+      "respuesta": {
+        "categoria": "devoluciones",
+        "prioridad": "media",
+        "fuente": "POL-DEV-01",
+        "respuesta": "La política POL-DEV-01 admite devoluciones durante 30 días desde la entrega, con el producto sin uso y el ticket a la mano. El reembolso va al mismo medio de pago en un plazo de 5 días hábiles."
+      }
+    },
+    {
+      "id": "caso-reposicion",
+      "palabras": ["reposicion", "stock", "agotado", "urgente", "sin existencias", "rotura"],
+      "respuesta": {
+        "categoria": "reposicion",
+        "prioridad": "alta",
+        "fuente": "POL-STOCK-01",
+        "respuesta": "La política POL-STOCK-01 manda pedir reposición cuando el stock baja del umbral de la referencia. El pedido pasa a revisión humana si supera 500 EUR de importe total."
+      }
+    },
+    {
+      "id": "caso-albaran",
+      "palabras": ["no lo he recibido", "albaran", "entregado y", "transportista", "partes"],
+      "respuesta": {
+        "categoria": "incidencia",
+        "prioridad": "alta",
+        "fuente": "POL-ALB-01",
+        "respuesta": "Si un pedido figura como entregado y la tienda no lo ha recibido, la política POL-ALB-01 pide abrir una incidencia en 48 horas. Brújula responde en 3 días hábiles con los partes del transporte."
+      }
+    }
+  ],
+  "porDefecto": {
+    "categoria": "otra",
+    "prioridad": "baja",
+    "fuente": null,
+    "respuesta": "No encuentro una política de Brújula que cubra esta consulta. La clasifico como «otra» y la dejo para revisión de una persona."
+  }
+}

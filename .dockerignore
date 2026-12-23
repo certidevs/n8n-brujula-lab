@@ -1,0 +1,12 @@
+# El contexto de construcción es la raíz del laboratorio (hace falta fixtures/).
+# Esto evita mandar al daemon cosas que la imagen no necesita y que no llevan
+# secretos de todos modos.
+.env
+.env.local
+.git
+.gitignore
+node_modules
+**/node_modules
+*.log
+.n8n-local
+test-results

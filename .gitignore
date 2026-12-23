@@ -1,0 +1,10 @@
+# Configuración local de cada persona: se copia de .env.example.
+.env
+
+# Dependencias del servicio de prueba.
+node_modules/
+
+# Claves y salidas locales, si alguien las guarda.
+.n8n-local/
+*.log
+test-results/

@@ -1,0 +1,116 @@
+{
+  "notas": "Pedidos de prueba de Brújula. {{RUN}} lo sustituye scripts/verify-workflow.mjs por un identificador de ronda, para poder comprobar varias veces sin duplicar. Las referencias son las del catálogo del laboratorio (mismas que datos/productos.csv del brujula.zip). El importe lo calcula la API: unidades * precio * (1 - descuento).",
+  "pedidos": [
+    {
+      "caso": "pedido-valido",
+      "eventId": "ped-{{RUN}}-01",
+      "tienda": "SOM",
+      "fecha": "2026-03-02",
+      "canal": "Web",
+      "lineas": [
+        {
+          "referencia": "131",
+          "unidades": 2,
+          "precio": 46.5,
+          "descuento": 0
+        },
+        {
+          "referencia": "132",
+          "unidades": 1,
+          "precio": 18.9,
+          "descuento": 0.1
+        }
+      ],
+      "resultadoEsperado": {
+        "codigo": 201,
+        "estado": "registrado",
+        "importeTotal": 110.01
+      }
+    },
+    {
+      "caso": "pedido-valido-repetible",
+      "eventId": "ped-{{RUN}}-05",
+      "tienda": "SOM",
+      "fecha": "2026-03-06",
+      "canal": "Web",
+      "lineas": [
+        {
+          "referencia": "131",
+          "unidades": 2,
+          "precio": 46.5,
+          "descuento": 0
+        },
+        {
+          "referencia": "132",
+          "unidades": 1,
+          "precio": 18.9,
+          "descuento": 0.1
+        }
+      ],
+      "resultadoEsperado": {
+        "codigo": 201,
+        "estado": "registrado",
+        "importeTotal": 110.01
+      }
+    },
+    {
+      "caso": "pedido-alto-importe",
+      "eventId": "ped-{{RUN}}-02",
+      "tienda": "PIR",
+      "fecha": "2026-03-03",
+      "canal": "Tienda",
+      "lineas": [
+        {
+          "referencia": "121",
+          "unidades": 2,
+          "precio": 189.0,
+          "descuento": 0
+        },
+        {
+          "referencia": "102",
+          "unidades": 1,
+          "precio": 164.5,
+          "descuento": 0
+        }
+      ],
+      "resultadoEsperado": {
+        "codigo": 201,
+        "estado": "pendiente_aprobacion",
+        "importeTotal": 542.5
+      }
+    },
+    {
+      "caso": "pedido-invalido-sin-lineas",
+      "eventId": "ped-{{RUN}}-03",
+      "tienda": "SOM",
+      "fecha": "2026-03-04",
+      "canal": "Web",
+      "lineas": [],
+      "resultadoEsperado": {
+        "codigo": 422,
+        "estado": null,
+        "importeTotal": null
+      }
+    },
+    {
+      "caso": "pedido-invalido-referencia",
+      "eventId": "ped-{{RUN}}-04",
+      "tienda": "CAN",
+      "fecha": "2026-03-05",
+      "canal": "App",
+      "lineas": [
+        {
+          "referencia": "999",
+          "unidades": 3,
+          "precio": 25.0,
+          "descuento": 0
+        }
+      ],
+      "resultadoEsperado": {
+        "codigo": 422,
+        "estado": null,
+        "importeTotal": null
+      }
+    }
+  ]
+}

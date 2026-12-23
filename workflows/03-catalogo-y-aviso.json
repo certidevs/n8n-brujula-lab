@@ -1,0 +1,169 @@
+{
+  "name": "03-catalogo-y-aviso",
+  "nodes": [
+    {
+      "id": "0d000000-0000-4000-8000-000000000001",
+      "name": "Recibir aviso",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -780,
+        0
+      ],
+      "webhookId": "0d000000-0000-4000-8000-000000000001",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "catalogo-y-aviso",
+        "responseMode": "lastNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "0d000000-0000-4000-8000-000000000002",
+      "name": "Consultar catálogo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -540,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://brujula-api:8080/api/catalogo",
+        "options": {}
+      }
+    },
+    {
+      "id": "0d000000-0000-4000-8000-000000000003",
+      "name": "Detectar stock bajo",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -300,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Un item por aviso: las referencias que están por debajo de su umbral.\nconst catalogo = $input.first().json.productos ?? [];\nconst destinatario = 'ops@brujula.example';\n// El eventId viaja en el cuerpo, para poder comprobar el aviso en la base.\nconst eventId = $node['Recibir aviso'].json.body?.eventId ?? null;\n\nconst bajos = catalogo\n  .filter((producto) => producto.stock < producto.umbralReposicion)\n  .sort((a, b) => a.stock - b.stock);\n\nif (bajos.length === 0) {\n  return [{ json: { hayAviso: false, eventId, destinatario, productos: [], asunto: 'Catálogo sin avisos', cuerpo: 'Ninguna referencia está por debajo de su umbral.' } }];\n}\n\nconst lineas = bajos.map((p) => `${p.referencia} ${p.nombre}: ${p.stock} uds. (umbral ${p.umbralReposicion})`);\n\nreturn [{\n  json: {\n    hayAviso: true,\n    eventId,\n    destinatario,\n    asunto: `Reposición pendiente: ${bajos.length} referencias por debajo del umbral`,\n    cuerpo: 'Estas referencias de Brújula están por debajo de su umbral de reposición:\\n\\n' + lineas.join('\\n') + '\\n\\nRevisad el catálogo antes de abrir la tienda mañana.',\n    productos: bajos,\n  },\n}];"
+      }
+    },
+    {
+      "id": "0d000000-0000-4000-8000-000000000004",
+      "name": "Avisar por correo",
+      "type": "n8n-nodes-base.emailSend",
+      "typeVersion": 2.2,
+      "position": [
+        -40,
+        -120
+      ],
+      "parameters": {
+        "fromEmail": "avisos@brujula.example",
+        "toEmail": "={{ $json.destinatario }}",
+        "subject": "={{ $json.asunto }}",
+        "text": "={{ $json.cuerpo }}",
+        "options": {}
+      },
+      "credentials": {
+        "smtp": {
+          "id": "p8ppeC1IPfV4f6T5",
+          "name": "SMTP Mailpit del laboratorio"
+        }
+      }
+    },
+    {
+      "id": "0d000000-0000-4000-8000-000000000005",
+      "name": "Guardar el aviso",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        220,
+        -120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://brujula-api:8080/api/avisos",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ canal: 'api', destinatario: $node['Detectar stock bajo'].json.destinatario, asunto: $node['Detectar stock bajo'].json.asunto, cuerpo: $node['Detectar stock bajo'].json.cuerpo, eventId: $node['Detectar stock bajo'].json.eventId ?? null }) }}",
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "0d000000-0000-4000-8000-000000000006",
+      "name": "Resultado del aviso",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        -120
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Resume lo que ha salido: correo a Mailpit y aviso guardado en la base.\nconst aviso = $input.first().json;\n\nreturn [{\n  json: {\n    ok: aviso?.id !== undefined,\n    avisoId: aviso?.id ?? null,\n    canal: aviso?.canal ?? null,\n    destinatario: aviso?.destinatario ?? null,\n    asunto: aviso?.asunto ?? null,\n    error: aviso?.error ?? null,\n  },\n}];"
+      }
+    }
+  ],
+  "connections": {
+    "Recibir aviso": {
+      "main": [
+        [
+          {
+            "node": "Consultar catálogo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar catálogo": {
+      "main": [
+        [
+          {
+            "node": "Detectar stock bajo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detectar stock bajo": {
+      "main": [
+        [
+          {
+            "node": "Avisar por correo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Avisar por correo": {
+      "main": [
+        [
+          {
+            "node": "Guardar el aviso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Guardar el aviso": {
+      "main": [
+        [
+          {
+            "node": "Resultado del aviso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Madrid"
+  },
+  "pinData": {}
+}

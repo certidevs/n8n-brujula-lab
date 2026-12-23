@@ -1,0 +1,180 @@
+{
+  "name": "04-normalizar-lote",
+  "nodes": [
+    {
+      "id": "0e000000-0000-4000-8000-000000000001",
+      "name": "Recibir lote",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -780,
+        0
+      ],
+      "webhookId": "0e000000-0000-4000-8000-000000000001",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "normalizar-lote",
+        "responseMode": "lastNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "0e000000-0000-4000-8000-000000000006",
+      "name": "Consultar catálogo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -650,
+        0
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://brujula-api:8080/api/catalogo",
+        "options": {}
+      }
+    },
+    {
+      "id": "0e000000-0000-4000-8000-000000000002",
+      "name": "Normalizar filas",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        -520,
+        0
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Procesa todas las filas del lote con $input.all().\n// Convierte decimales con coma, fechas y ciudades, y separa lo que se puede\n// dar de alta de lo que va a incidencias. La fecha de corte llega en los datos\n// y las referencias se comparan con el catálogo que trajo el nodo anterior.\nconst catalogo = ($node['Consultar catálogo'].json.productos ?? []).map((producto) => producto.referencia);\nconst cuerpo = $node['Recibir lote'].json.body ?? {};\nconst fechaCorte = String(cuerpo.fechaCorte ?? '');\nconst filas = Array.isArray(cuerpo.filas) ? cuerpo.filas : [];\n\nconst numero = (valor) => Number(String(valor ?? '').replace(',', '.').trim());\nconst fechaIso = (valor) => {\n  const texto = String(valor ?? '').trim();\n  const partes = texto.split('/');\n  if (partes.length === 3) return `${partes[2]}-${partes[1].padStart(2, '0')}-${partes[0].padStart(2, '0')}`;\n  return texto;\n};\n\nconst salida = [];\nfor (const fila of filas) {\n  const evento = String(fila.evento ?? '').trim();\n  const unidades = numero(fila.unidades);\n  const precio = numero(fila.precio);\n  const descuento = numero(fila.descuento);\n  const referencia = String(fila.referencia ?? '').trim();\n\n  const motivo = [];\n  if (!referencia) motivo.push('falta la referencia');\n  else if (!catalogo.includes(referencia)) motivo.push(`la referencia ${referencia} no está en el catálogo`);\n  if (!Number.isFinite(unidades) || unidades <= 0) motivo.push('unidades no válidas');\n  if (!Number.isFinite(precio) || precio <= 0) motivo.push('precio no válido');\n\n  salida.push({\n    json: {\n      valido: motivo.length === 0,\n      motivo: motivo.join('; ') || null,\n      evento,\n      fechaCorte,\n      pedido: motivo.length === 0 ? {\n        eventId: evento,\n        tienda: String(fila.tienda ?? '').trim().toUpperCase(),\n        fecha: fechaIso(fila.fecha),\n        canal: String(fila.canal ?? '').trim(),\n        lineas: [{ referencia, unidades, precio, descuento }],\n      } : null,\n    },\n  });\n}\n\nreturn salida;"
+      }
+    },
+    {
+      "id": "0e000000-0000-4000-8000-000000000003",
+      "name": "Fila utilizable",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        -260,
+        0
+      ],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "0e000000-0000-4000-8000-000000000010",
+              "leftValue": "={{ $json.valido === true }}",
+              "rightValue": "",
+              "operator": {
+                "type": "boolean",
+                "operation": "true",
+                "singleValue": true
+              }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "0e000000-0000-4000-8000-000000000004",
+      "name": "Dar de alta la línea",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        0,
+        -120
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://brujula-api:8080/api/pedidos",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json.pedido) }}",
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "0e000000-0000-4000-8000-000000000005",
+      "name": "Registrar incidencia",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        0,
+        160
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://brujula-api:8080/api/incidencias",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ eventId: $json.evento, workflow: '04-normalizar-lote', nodo: 'Normalizar filas', mensaje: 'Fila del lote de ' + $json.fechaCorte + ': ' + $json.motivo, codigo: 422 }) }}",
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Recibir lote": {
+      "main": [
+        [
+          {
+            "node": "Consultar catálogo",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Normalizar filas": {
+      "main": [
+        [
+          {
+            "node": "Fila utilizable",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fila utilizable": {
+      "main": [
+        [
+          {
+            "node": "Dar de alta la línea",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar incidencia",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Consultar catálogo": {
+      "main": [
+        [
+          {
+            "node": "Normalizar filas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Madrid"
+  },
+  "pinData": {}
+}

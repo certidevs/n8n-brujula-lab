@@ -1,0 +1,43 @@
+name: comprobar
+
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+
+jobs:
+  comprobar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+
+      - name: Probar la API de Brújula, sin Docker
+        run: |
+          cd services/brujula-api
+          npm ci
+          npm test
+
+      - name: Los workflows son JSON válido y no llevan credenciales
+        run: node scripts/revisar-workflows.mjs
+
+      - name: Validar los dos ficheros de Compose
+        run: |
+          cp .env.example .env
+          docker compose config --quiet
+          docker compose -f compose.yaml -f compose.queue.yaml config --quiet
+
+      - name: Arrancar el laboratorio
+        run: |
+          docker compose up --build --wait
+
+      - name: Ejecutar los workflows del curso y comprobar su efecto en la base
+        run: node scripts/verify-workflow.mjs
+
+      - name: Registros, si algo falla
+        if: failure()
+        run: docker compose logs --tail 80

@@ -1,0 +1,136 @@
+{
+  "name": "05-triaje-ia",
+  "nodes": [
+    {
+      "id": "0f000000-0000-4000-8000-000000000001",
+      "name": "Recibir consulta",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [-780, 0],
+      "webhookId": "0f000000-0000-4000-8000-000000000001",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "triaje-ia",
+        "responseMode": "lastNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "0f000000-0000-4000-8000-000000000002",
+      "name": "Preguntar al modelo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [-520, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "http://brujula-api:8080/v1/chat/completions",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ model: 'brujula-laboratorio', eventId: $json.body?.eventId ?? null, messages: [ { role: 'system', content: 'Clasificas consultas de las tiendas de Brújula. Contestas solo con un JSON con las claves categoria, prioridad, fuente y respuesta.' }, { role: 'user', content: String($json.body?.pregunta ?? '') } ] }) }}",
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "0f000000-0000-4000-8000-000000000003",
+      "name": "Clasificar respuesta",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [-260, 0],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Lee el mensaje del asistente, que trae un JSON, y lo deja en campos.\n// El eventId se toma del trigger: los nodos se referencian por su nombre.\nconst consulta = $node['Recibir consulta'].json.body ?? {};\nconst respuesta = $input.first().json;\nconst contenido = respuesta?.choices?.[0]?.message?.content ?? '';\n\nlet clasificacion = {};\ntry {\n  clasificacion = JSON.parse(contenido);\n} catch {\n  clasificacion = { categoria: 'sin-clasificar', prioridad: 'baja', fuente: null, respuesta: contenido };\n}\n\nreturn [{\n  json: {\n    eventId: consulta.eventId ?? null,\n    pregunta: String(consulta.pregunta ?? ''),\n    categoria: clasificacion.categoria,\n    prioridad: clasificacion.prioridad,\n    fuente: clasificacion.fuente ?? null,\n    respuesta: clasificacion.respuesta ?? '',\n    modo: respuesta?.brujula?.modo ?? 'desconocido',\n  },\n}];"
+      }
+    },
+    {
+      "id": "0f000000-0000-4000-8000-000000000004",
+      "name": "Guardar la consulta",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [0, 0],
+      "parameters": {
+        "method": "POST",
+        "url": "http://brujula-api:8080/api/consultas-ia",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "0f000000-0000-4000-8000-000000000005",
+      "name": "Prioridad alta",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [260, 0],
+      "parameters": {
+        "conditions": {
+          "options": { "caseSensitive": true, "leftValue": "", "typeValidation": "strict", "version": 3 },
+          "combinator": "and",
+          "conditions": [
+            {
+              "id": "0f000000-0000-4000-8000-000000000010",
+              "leftValue": "={{ $json.prioridad === 'alta' }}",
+              "rightValue": "",
+              "operator": { "type": "boolean", "operation": "true", "singleValue": true }
+            }
+          ]
+        },
+        "options": {}
+      }
+    },
+    {
+      "id": "0f000000-0000-4000-8000-000000000006",
+      "name": "Avisar al equipo",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [520, -120],
+      "parameters": {
+        "method": "POST",
+        "url": "http://brujula-api:8080/api/avisos",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify({ canal: 'api', destinatario: 'ops@brujula.example', asunto: 'Consulta de prioridad alta: ' + $node['Clasificar respuesta'].json.categoria, cuerpo: $node['Clasificar respuesta'].json.respuesta, eventId: $node['Clasificar respuesta'].json.eventId }) }}",
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "0f000000-0000-4000-8000-000000000007",
+      "name": "Resultado del triaje",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [520, 160],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "const triaje = $node['Clasificar respuesta'].json;\nconst guardada = $input.first().json;\n\nreturn [{\n  json: {\n    ok: guardada?.id !== undefined,\n    consultaId: guardada?.id ?? null,\n    categoria: triaje.categoria,\n    prioridad: triaje.prioridad,\n    fuente: triaje.fuente,\n    modo: triaje.modo,\n    respuesta: triaje.respuesta,\n  },\n}];"
+      }
+    }
+  ],
+  "connections": {
+    "Recibir consulta": {
+      "main": [[{ "node": "Preguntar al modelo", "type": "main", "index": 0 }]]
+    },
+    "Preguntar al modelo": {
+      "main": [[{ "node": "Clasificar respuesta", "type": "main", "index": 0 }]]
+    },
+    "Clasificar respuesta": {
+      "main": [[{ "node": "Guardar la consulta", "type": "main", "index": 0 }]]
+    },
+    "Guardar la consulta": {
+      "main": [[{ "node": "Prioridad alta", "type": "main", "index": 0 }]]
+    },
+    "Prioridad alta": {
+      "main": [
+        [{ "node": "Avisar al equipo", "type": "main", "index": 0 }],
+        [{ "node": "Resultado del triaje", "type": "main", "index": 0 }]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Madrid"
+  },
+  "pinData": {}
+}

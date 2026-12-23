@@ -1,0 +1,106 @@
+{
+  "nodes": [
+    {
+      "name": "Cuando pulses Ejecutar",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "parameters": {}
+    },
+    {
+      "name": "Pedido a revisar",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [220, 0],
+      "parameters": {
+        "mode": "raw",
+        "jsonOutput": "{\n  \"eventId\": \"ped-demo-01\",\n  \"tienda\": \"SOM\",\n  \"lineas\": [\n    {\n      \"referencia\": \"131\",\n      \"unidades\": 2,\n      \"precio\": 46.5\n    }\n  ]\n}",
+        "options": {}
+      }
+    },
+    {
+      "name": "Validar pedido",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [440, 0],
+      "parameters": {
+        "jsCode": "const pedido = $input.first().json;\nconst faltan = [];\nif (!pedido.eventId) faltan.push('eventId');\nif (!pedido.tienda) faltan.push('tienda');\nif (!pedido.lineas?.length) faltan.push('lineas');\nif (faltan.length) {\n  throw new Error('Pedido ' + pedido.eventId + ' incompleto. Falta: ' + faltan.join(', '));\n}\nreturn $input.all();"
+      }
+    },
+    {
+      "name": "Calcular importe",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [660, 0],
+      "parameters": {
+        "jsCode": "const pedido = $input.first().json;\nconst importe = pedido.lineas.reduce((total, l) => total + l.unidades * l.precio, 0);\nreturn [{ json: { eventId: pedido.eventId, importe } }];"
+      }
+    },
+    {
+      "name": "Listo para registrar",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [880, 0],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "estado",
+              "value": "listo",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    }
+  ],
+  "connections": {
+    "Cuando pulses Ejecutar": {
+      "main": [
+        [
+          {
+            "node": "Pedido a revisar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedido a revisar": {
+      "main": [
+        [
+          {
+            "node": "Validar pedido",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Validar pedido": {
+      "main": [
+        [
+          {
+            "node": "Calcular importe",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Calcular importe": {
+      "main": [
+        [
+          {
+            "node": "Listo para registrar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

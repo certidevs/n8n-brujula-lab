@@ -1,0 +1,220 @@
+{
+  "nodes": [
+    {
+      "name": "Cuando pulses Ejecutar",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [0, 0],
+      "parameters": {}
+    },
+    {
+      "name": "Tres pedidos",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [150, 0],
+      "parameters": {
+        "jsCode": "return [\n  { json: { eventId: 'ped-demo-01', tienda: 'SOM', lineas: 2, importe: 110.01 } },\n  { json: { eventId: 'ped-demo-02', tienda: 'PIR', lineas: 2, importe: 542.5 } },\n  { json: { eventId: 'ped-demo-03', tienda: 'CAN', lineas: 0, importe: 0 } },\n];"
+      }
+    },
+    {
+      "name": "Con líneas",
+      "type": "n8n-nodes-base.filter",
+      "typeVersion": 2.2,
+      "position": [300, 0],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a1",
+              "leftValue": "={{ $json.lineas }}",
+              "rightValue": 0,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "¿500 EUR o más?",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.2,
+      "position": [450, 0],
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 2
+          },
+          "conditions": [
+            {
+              "id": "a1",
+              "leftValue": "={{ $json.importe }}",
+              "rightValue": 500,
+              "operator": {
+                "type": "number",
+                "operation": "gte"
+              }
+            }
+          ],
+          "combinator": "and"
+        },
+        "options": {}
+      }
+    },
+    {
+      "name": "Pedir aprobación",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [620, -110],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "estado",
+              "value": "pendiente_aprobacion",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "name": "Registrar",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [620, 110],
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "c1",
+              "name": "estado",
+              "value": "registrado",
+              "type": "string"
+            }
+          ]
+        },
+        "includeOtherFields": true,
+        "options": {}
+      }
+    },
+    {
+      "name": "Juntar ramas",
+      "type": "n8n-nodes-base.merge",
+      "typeVersion": 3,
+      "position": [790, 0],
+      "parameters": {}
+    },
+    {
+      "name": "Resumen",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [940, 0],
+      "parameters": {
+        "jsCode": "const recibidos = $('Tres pedidos').all().length;\nconst salen = $input.all().map((item) => item.json);\nconst ids = (estado) => salen.filter((p) => p.estado === estado).map((p) => p.eventId);\nreturn [{ json: {\n  recibidos,\n  descartados: recibidos - salen.length,\n  pendientes: ids('pendiente_aprobacion'),\n  registrados: ids('registrado'),\n} }];"
+      }
+    }
+  ],
+  "connections": {
+    "Cuando pulses Ejecutar": {
+      "main": [
+        [
+          {
+            "node": "Tres pedidos",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tres pedidos": {
+      "main": [
+        [
+          {
+            "node": "Con líneas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Con líneas": {
+      "main": [
+        [
+          {
+            "node": "¿500 EUR o más?",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "¿500 EUR o más?": {
+      "main": [
+        [
+          {
+            "node": "Pedir aprobación",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Registrar",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedir aprobación": {
+      "main": [
+        [
+          {
+            "node": "Juntar ramas",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Registrar": {
+      "main": [
+        [
+          {
+            "node": "Juntar ramas",
+            "type": "main",
+            "index": 1
+          }
+        ]
+      ]
+    },
+    "Juntar ramas": {
+      "main": [
+        [
+          {
+            "node": "Resumen",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  }
+}

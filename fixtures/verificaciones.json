@@ -1,0 +1,69 @@
+{
+  "notas": "Lo que cada caso de /__verify/<caso> espera encontrar en la base. El identificador de evento no va aquí: lo pasa quien comprueba por la consulta ?eventId= o ?prefijo=.",
+  "pedido-registrado": {
+    "existe": true,
+    "tienda": "SOM",
+    "canal": "Web",
+    "estado": "registrado",
+    "importeTotal": 110.01,
+    "numeroLineas": 2
+  },
+  "pedido-sin-duplicar": {
+    "numeroPedidos": 1,
+    "numeroLineas": 2,
+    "lineasRepetidas": false
+  },
+  "pedido-rechazado": {
+    "numeroPedidos": 0
+  },
+  "lote-procesado": {
+    "numeroPedidos": 3,
+    "numeroIncidencias": 2,
+    "importeTotal": 852.8
+  },
+  "aprobacion-resuelta": {
+    "estadoPedido": "aprobado",
+    "estadoAprobacion": "aprobado",
+    "decisor": "Ana Brújula",
+    "importe": 542.5
+  },
+  "incidencia-registrada": {
+    "numeroIncidencias": 1,
+    "workflow": "06-aprobacion-y-errores",
+    "codigo": 503
+  },
+  "aviso-registrado": {
+    "numeroAvisos": 1,
+    "canal": "api",
+    "destinatario": "ops@brujula.example",
+    "asuntoEmpiezaPor": true
+  },
+  "consulta-triada": {
+    "numeroConsultas": 1,
+    "categoria": "devoluciones",
+    "prioridad": "media",
+    "fuente": "POL-DEV-01"
+  },
+  "incidencia-registrada-pipeline": {
+    "numeroIncidencias": 1,
+    "workflow": "pipeline-brujula",
+    "codigo": 400
+  },
+  "resumen-pedidos": {
+    "avisoRegistrado": true,
+    "fechaCorte": "2026-03-10",
+    "total_pedidos": 4,
+    "total_importe_eur": 1846,
+    "ticket_medio_eur": 615.33,
+    "pedidos_enterprise": 2,
+    "pedidos_smb": 2,
+    "filas_rechazadas": 2
+  },
+  "lead-registrado": {
+    "avisoRegistrado": true,
+    "nombre_completo": "Marta Vidal",
+    "dominio_email": "clubibon.example",
+    "puntuacion": 60,
+    "origen": "feria"
+  }
+}

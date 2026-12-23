@@ -1,0 +1,136 @@
+# Laboratorio local de Brújula con n8n.
+# Arranque:  cp .env.example .env  &&  docker compose up --build --wait
+# Parada:    docker compose -p brujula-n8n down
+#
+# Solo publica puertos en 127.0.0.1. PostgreSQL no se publica nunca.
+
+name: brujula-n8n
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-brujula}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-brujula-local}
+      POSTGRES_DB: ${POSTGRES_DB:-n8n}
+      POSTGRES_DB_BRUJULA: ${POSTGRES_DB_BRUJULA:-brujula}
+    volumes:
+      - postgres_data:/var/lib/postgresql
+      - ./sql:/sql:ro
+      - ./sql/00-inicializar.sh:/docker-entrypoint-initdb.d/00-inicializar.sh:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-brujula} -d ${POSTGRES_DB:-n8n}"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  brujula-api:
+    build:
+      context: .
+      dockerfile: services/brujula-api/Dockerfile
+    image: brujula-api:laboratorio
+    depends_on:
+      postgres:
+        condition: service_healthy
+    environment:
+      PUERTO: "8080"
+      BASE_DATOS_HOST: postgres
+      BASE_DATOS_PUERTO: "5432"
+      BASE_DATOS_NOMBRE: ${POSTGRES_DB_BRUJULA:-brujula}
+      BASE_DATOS_USUARIO: ${POSTGRES_USER:-brujula}
+      BASE_DATOS_CLAVE: ${POSTGRES_PASSWORD:-brujula-local}
+      BRUJULA_UMBRAL_APROBACION: ${BRUJULA_UMBRAL_APROBACION:-500}
+      AI_BASE_URL: ${AI_BASE_URL:-}
+      AI_MODEL: ${AI_MODEL:-}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_CLAVE_LOCAL: ${AI_CLAVE_LOCAL:-brujula-fixture}
+      AI_MODELO_FIXTURE: ${AI_MODELO_FIXTURE:-brujula-fixture-1}
+    ports:
+      - "127.0.0.1:${PUERTO_BRUJULA_API:-8090}:8080"
+    volumes:
+      # Los fixtures van dentro de la imagen y además se montan, para poder
+      # editarlos y recargar sin reconstruir.
+      - ./fixtures:/laboratorio/fixtures:ro
+    healthcheck:
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:8080/api/salud || exit 1"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+    restart: unless-stopped
+
+  mailpit:
+    image: axllent/mailpit:v1.35.1
+    environment:
+      MP_MAX_MESSAGES: "200"
+      MP_WEBROOT: ""
+    # La bandeja web sale en 8025; el SMTP (1025) solo se usa dentro de la red
+    # del Compose, la usan los nodos de correo de n8n.
+    ports:
+      - "127.0.0.1:${PUERTO_MAILPIT:-8025}:8025"
+    restart: unless-stopped
+
+  n8n:
+    image: ${N8N_IMAGE:-n8nio/n8n:3.7.4}
+    depends_on:
+      postgres:
+        condition: service_healthy
+      brujula-api:
+        condition: service_healthy
+    environment:
+      # Base de datos de n8n, aparte de la del laboratorio.
+      DB_TYPE: postgresdb
+      DB_POSTGRESDB_HOST: postgres
+      DB_POSTGRESDB_PORT: "5432"
+      DB_POSTGRESDB_DATABASE: ${POSTGRES_DB:-n8n}
+      DB_POSTGRESDB_USER: ${POSTGRES_USER:-brujula}
+      DB_POSTGRESDB_PASSWORD: ${POSTGRES_PASSWORD:-brujula-local}
+      DB_POSTGRESDB_SCHEMA: public
+      # Ejecución y tareas.
+      EXECUTIONS_MODE: ${EXECUTIONS_MODE:-regular}
+      EXECUTIONS_DATA_PRUNE: "true"
+      EXECUTIONS_DATA_MAX_AGE: "48"
+      GENERIC_TIMEZONE: Europe/Madrid
+      TZ: Europe/Madrid
+      # Interfaz y acceso.
+      N8N_HOST: localhost
+      N8N_PORT: "5678"
+      N8N_PROTOCOL: http
+      N8N_LISTEN_ADDRESS: "0.0.0.0"
+      N8N_EDITOR_BASE_URL: ${N8N_PUBLIC_URL:-http://localhost:5678}
+      WEBHOOK_URL: ${N8N_PUBLIC_URL:-http://localhost:5678}/
+      N8N_SECURE_COOKIE: "false"
+      N8N_ENCRYPTION_KEY: ${N8N_ENCRYPTION_KEY:-cambia-esta-clave-local-de-al-menos-32}
+      N8N_DIAGNOSTICS_ENABLED: "false"
+      N8N_PERSONALIZATION_ENABLED: "false"
+      N8N_HIRING_BANNER_ENABLED: "false"
+      N8N_VERSION_NOTIFICATIONS_ENABLED: "false"
+      N8N_METRICS: "true"
+      N8N_ENFORCE_SETTINGS_FILE_PERMISSIONS: "true"
+      # Dueño del n8n del laboratorio: se crea al arrancar, sin registro.
+      N8N_INSTANCE_OWNER_MANAGED_BY_ENV: "true"
+      N8N_INSTANCE_OWNER_EMAIL: ${N8N_OWNER_EMAIL:-ana@brujula.example}
+      N8N_INSTANCE_OWNER_FIRST_NAME: Ana
+      N8N_INSTANCE_OWNER_LAST_NAME: Brújula
+      # Hash bcrypt (coste 10) de la contraseña brujula-local. El $$ es la
+      # forma de escribir un $ en un fichero de Compose.
+      N8N_INSTANCE_OWNER_PASSWORD_HASH: $$2b$$10$$xazKeKNMFarLghZpnW8CGOthqwyUS1p8Haoggm.HMocFmQQqGS0YC
+      # Dirección de la API del laboratorio vista desde dentro de la red.
+      BRUJULA_API_URL: http://brujula-api:8080
+    ports:
+      - "127.0.0.1:${PUERTO_N8N:-5678}:5678"
+    volumes:
+      - n8n_data:/home/node/.n8n
+    healthcheck:
+      # readiness comprueba también la base; /healthz solo acredita que el
+      # proceso responde y n8n contesta antes de terminar las migraciones.
+      test: ["CMD-SHELL", "wget -q -O /dev/null http://127.0.0.1:5678/healthz/readiness || exit 1"]
+      interval: 10s
+      timeout: 5s
+      retries: 30
+      start_period: 30s
+    restart: unless-stopped
+
+volumes:
+  n8n_data:
+  postgres_data:

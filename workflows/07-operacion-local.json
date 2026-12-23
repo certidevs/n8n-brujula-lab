@@ -1,0 +1,196 @@
+{
+  "name": "07-operacion-local",
+  "nodes": [
+    {
+      "id": "11000000-0000-4000-8000-000000000001",
+      "name": "Cada mañana entre semana",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -1040,
+        160
+      ],
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "cronExpression",
+              "expression": "0 8 * * 1-5"
+            }
+          ]
+        }
+      }
+    },
+    {
+      "id": "11000000-0000-4000-8000-000000000002",
+      "name": "Ejecutar ahora",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [
+        -1040,
+        -60
+      ],
+      "webhookId": "11000000-0000-4000-8000-000000000002",
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "operacion-local",
+        "responseMode": "lastNode",
+        "options": {}
+      }
+    },
+    {
+      "id": "11000000-0000-4000-8000-000000000003",
+      "name": "Estado del servicio",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -780,
+        -60
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://brujula-api:8080/api/salud",
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "11000000-0000-4000-8000-000000000004",
+      "name": "Pedidos pendientes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -520,
+        -60
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://brujula-api:8080/api/pedidos?estado=pendiente_aprobacion",
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "11000000-0000-4000-8000-000000000005",
+      "name": "Aprobaciones pendientes",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        -260,
+        -60
+      ],
+      "parameters": {
+        "method": "GET",
+        "url": "http://brujula-api:8080/api/aprobaciones?estado=pendiente",
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    },
+    {
+      "id": "11000000-0000-4000-8000-000000000006",
+      "name": "Resumen de operación",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        0,
+        -60
+      ],
+      "parameters": {
+        "mode": "runOnceForAllItems",
+        "jsCode": "// Junta los tres datos en un solo aviso. Cada nodo se nombra para leerlo.\nconst salud = $node['Estado del servicio'].json ?? {};\nconst pedidos = $node['Pedidos pendientes'].json ?? {};\nconst aprobaciones = $node['Aprobaciones pendientes'].json ?? {};\n\nconst pendientes = pedidos.pedidos ?? [];\nconst importePendiente = pendientes.reduce((suma, pedido) => suma + Number(pedido.importeTotal), 0);\nconst sinResolver = (aprobaciones.aprobaciones ?? []).length;\n\nreturn [{\n  json: {\n    canal: 'api',\n    destinatario: 'ops@brujula.example',\n    asunto: `Operación de Brújula: ${pendientes.length} pedidos y ${sinResolver} aprobaciones pendientes`,\n    cuerpo: `Servicio ${salud.estado ?? 'desconocido'} con base ${salud.base?.conectado ? 'conectada' : 'sin conectar'}. ` +\n      `Pedidos a la espera de aprobación: ${pendientes.length} por ${Math.round(importePendiente * 100) / 100} EUR. ` +\n      `Aprobaciones sin resolver: ${sinResolver}.`,\n    // Si arranca el horario de las 08:00, el webhook no se ha ejecutado.\n    eventId: $('Ejecutar ahora').isExecuted ? $('Ejecutar ahora').first().json.body?.eventId ?? null : null,\n  },\n}];"
+      }
+    },
+    {
+      "id": "11000000-0000-4000-8000-000000000007",
+      "name": "Guardar el aviso",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        260,
+        -60
+      ],
+      "parameters": {
+        "method": "POST",
+        "url": "http://brujula-api:8080/api/avisos",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ JSON.stringify($json) }}",
+        "options": {}
+      },
+      "onError": "continueRegularOutput"
+    }
+  ],
+  "connections": {
+    "Cada mañana entre semana": {
+      "main": [
+        [
+          {
+            "node": "Estado del servicio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Ejecutar ahora": {
+      "main": [
+        [
+          {
+            "node": "Estado del servicio",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Estado del servicio": {
+      "main": [
+        [
+          {
+            "node": "Pedidos pendientes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Pedidos pendientes": {
+      "main": [
+        [
+          {
+            "node": "Aprobaciones pendientes",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Aprobaciones pendientes": {
+      "main": [
+        [
+          {
+            "node": "Resumen de operación",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Resumen de operación": {
+      "main": [
+        [
+          {
+            "node": "Guardar el aviso",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "settings": {
+    "executionOrder": "v1",
+    "timezone": "Europe/Madrid"
+  },
+  "pinData": {}
+}
