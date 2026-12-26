@@ -5,10 +5,12 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { crearApp } from '../src/app.js';
+import { reenviarAProveedor } from '../src/ia.js';
 import { crearRepositorioMemoria } from '../src/repositorio-memoria.js';
 
 const aqui = dirname(fileURLToPath(import.meta.url));
@@ -207,6 +209,25 @@ test('el endpoint compatible con OpenAI responde con el fixture', async (t) => {
 
   const sinMensajes = await lab.pedir('/v1/chat/completions', lab._json('/v1/chat/completions', { model: 'x' }));
   assert.equal(sinMensajes.codigo, 400);
+});
+
+test('con proveedor, el nivel de razonamiento solo se envía si está configurado', async (t) => {
+  const recibidos = [];
+  const proveedor = createServer(async (peticion, respuesta) => {
+    let texto = '';
+    for await (const trozo of peticion) texto += trozo;
+    recibidos.push(JSON.parse(texto));
+    respuesta.setHeader('content-type', 'application/json').end('{"choices":[]}');
+  });
+  await new Promise((listo) => proveedor.listen(0, '127.0.0.1', listo));
+  t.after(() => proveedor.close());
+  const configuracion = { baseUrl: `http://127.0.0.1:${proveedor.address().port}/v1`, modelo: 'local', apiKey: 'x' };
+  await reenviarAProveedor(configuracion, { model: 'otro', messages: [] });
+  await reenviarAProveedor({ ...configuracion, razonamiento: 'none' }, { model: 'otro', messages: [] });
+  assert.deepEqual(recibidos, [
+    { model: 'local', messages: [] },
+    { model: 'local', messages: [], reasoning_effort: 'none' },
+  ]);
 });
 
 test('el servidor MCP solo expone herramientas de lectura', async (t) => {

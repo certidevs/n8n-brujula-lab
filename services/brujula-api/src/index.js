@@ -27,6 +27,7 @@ export function leerConfiguracion(entorno = process.env) {
     baseUrl: (entorno.AI_BASE_URL ?? '').trim(),
     apiKey: (entorno.AI_API_KEY ?? '').trim(),
     modelo: (entorno.AI_MODEL ?? '').trim(),
+    razonamiento: (entorno.AI_RAZONAMIENTO ?? '').trim(),
     baseDatos: {
       host: entorno.BASE_DATOS_HOST ?? 'postgres',
       puerto: Number(entorno.BASE_DATOS_PUERTO ?? 5432),

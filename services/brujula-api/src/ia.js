@@ -64,7 +64,11 @@ export async function reenviarAProveedor(configuracion, cuerpo) {
       'content-type': 'application/json',
       authorization: `Bearer ${configuracion.apiKey}`,
     },
-    body: JSON.stringify({ ...cuerpo, model: modo.modelo }),
+    body: JSON.stringify({
+      ...cuerpo,
+      model: modo.modelo,
+      ...(configuracion.razonamiento ? { reasoning_effort: configuracion.razonamiento } : {}),
+    }),
   });
   const datos = await respuesta.json().catch(() => null);
   if (!respuesta.ok) {

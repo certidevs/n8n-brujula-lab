@@ -189,6 +189,9 @@ Si rellenas las tres variables, el servicio reenvía la petición a ese endpoint
 compatible y sustituye el modelo por `AI_MODEL`. La clave se queda en `.env` y
 fuera de Git: ningún workflow la lleva en su JSON.
 
+Algunos modelos razonan antes de contestar y, en un equipo lento, pasan de los
+cinco minutos que espera n8n. Con `AI_RAZONAMIENTO=none` contestan directamente.
+
 Para el nodo «Custom Endpoint Chat Model» del curso, la URL base es
 `http://brujula-api:8080/v1` desde dentro de la red de Compose y
 `http://localhost:8090/v1` desde el anfitrión.
